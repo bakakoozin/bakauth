@@ -1,41 +1,26 @@
 # ZITADEL sur CapRover avec PostgreSQL externe
 
-Cette stack exécute ZITADEL, Login V2 et un proxy Traefik. PostgreSQL n'est **pas** inclus : fournissez une base PostgreSQL 14 à 18, une base `zitadel` et un rôle ayant les droits nécessaires sur cette base.
+Ce dépôt construit une image Docker mono-service, directement déployable par CapRover. PostgreSQL n'est **pas** embarqué : fournissez une instance PostgreSQL 14 à 18, une base `zitadel` et un rôle disposant des droits nécessaires sur cette base.
 
-Le proxy Traefik conserve le routage ZITADEL et l'amont HTTP/2 (h2c). La stack est donc lancée directement avec Docker Compose, puis publiée par une application « Nginx Reverse Proxy » CapRover. Le collage du fichier dans l'importeur Compose de CapRover n'est pas adapté : les réseaux externes et les labels Traefik seraient ignorés.
+L'image utilise ZITADEL avec son interface de connexion intégrée (Login V1). Login V2 nécessite un second conteneur et un routage par chemin ; il n'est donc pas inclus dans ce déploiement mono-service.
 
-## Préparation
+CapRover termine HTTPS. L'image démarre donc explicitement ZITADEL avec `--tlsMode external` : ne configurez ni certificat ni clé TLS dans l'application.
 
-1. Copiez l'exemple : `cp .env.example .env`.
-2. Remplacez toutes les valeurs d'exemple. La clé `ZITADEL_MASTERKEY` doit compter exactement 32 caractères, être sauvegardée hors du serveur et ne jamais être modifiée après l'initialisation.
-3. Créez au préalable la base et le rôle PostgreSQL puis renseignez un DSN PostgreSQL URL-encodé. Utilisez `sslmode=verify-full` avec une autorité de certification reconnue par le conteneur ; adaptez ce réglage seulement si votre infrastructure le nécessite.
-4. Vérifiez le réseau CapRover : `docker network inspect captain-overlay-network`. Ajustez `TRAEFIK_TRUSTED_IPS` aux CIDR de ce réseau afin que Traefik accepte les en-têtes transmis par CapRover.
+## Déploiement CapRover
 
-## Déploiement
+1. Déployez ce dépôt normalement dans l'application CapRover. Le fichier `captain-definition` fait construire le `Dockerfile`.
+2. Dans **App Configs > HTTP Settings**, définissez le **Container HTTP Port** sur `8080`, associez le domaine de `ZITADEL_DOMAIN`, puis activez HTTPS.
+3. Dans **App Configs > Environmental Variables**, copiez les variables de `.env.example` en remplaçant impérativement toutes les valeurs d'exemple.
+4. Redéployez l'application après avoir enregistré les variables.
 
-Sur le VPS, depuis ce répertoire :
+N'ajoutez pas de volume PostgreSQL à l'application : la base est externe. Le DSN doit viser une base et un rôle existants. Les caractères réservés du mot de passe doivent être encodés dans l'URL ; utilisez de préférence `sslmode=verify-full`.
 
-```sh
-docker compose --env-file .env up -d
-```
+## Valeurs sensibles
 
-Dans CapRover, créez une application de type **Nginx Reverse Proxy**, associez-lui le domaine défini dans `ZITADEL_DOMAIN`, activez HTTPS et utilisez l'amont :
+`ZITADEL_MASTERKEY` doit faire exactement 32 caractères, être générée une seule fois puis sauvegardée hors du VPS. La modifier après l'initialisation rend les données chiffrées illisibles.
 
-```text
-http://zitadel-proxy
-```
+Les valeurs `ZITADEL_FIRSTINSTANCE_*` servent uniquement au premier démarrage. Le mot de passe initial doit comprendre au moins huit caractères, une majuscule, une minuscule, un chiffre et un symbole.
 
-N'exposez aucun port de cette stack sur Internet. CapRover termine TLS ; ZITADEL est donc réglé avec `ZITADEL_EXTERNALSECURE=true`, le port public `443` et TLS désactivé dans le conteneur.
+## Mise à jour
 
-L'administrateur initial est créé uniquement au premier démarrage. Son identifiant de connexion est généralement `admin@<organisation>.<domaine>` lorsque le nom d'utilisateur n'est pas déjà une adresse e-mail. Les variables `ZITADEL_FIRSTINSTANCE_*` ne modifient pas une instance déjà initialisée.
-
-## Exploitation
-
-Vérifier l'état et les journaux :
-
-```sh
-docker compose --env-file .env ps
-docker compose --env-file .env logs -f zitadel-api zitadel-login proxy
-```
-
-Avant toute mise à jour, sauvegardez PostgreSQL et le volume `zitadel-bootstrap`, lisez les notes de version ZITADEL, modifiez `ZITADEL_VERSION`, puis relancez `docker compose --env-file .env up -d`.
+Sauvegardez PostgreSQL avant toute mise à jour. Modifiez le tag ZITADEL dans le `Dockerfile`, consultez les notes de version, puis redéployez l’application depuis CapRover.
