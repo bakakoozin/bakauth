@@ -1,4 +1,4 @@
-FROM ghcr.io/zitadel/zitadel:v4.16.2
+FROM ghcr.io/zitadel/zitadel:v4.17.0
 
 EXPOSE 8080
 
