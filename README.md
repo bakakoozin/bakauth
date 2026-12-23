@@ -23,4 +23,15 @@ Les valeurs `ZITADEL_FIRSTINSTANCE_*` servent uniquement au premier démarrage. 
 
 ## Mise à jour
 
-Sauvegardez PostgreSQL avant toute mise à jour. Modifiez le tag ZITADEL dans le `Dockerfile`, consultez les notes de version, puis redéployez l’application depuis CapRover.
+Consultez les [notes de version de ZITADEL](https://github.com/zitadel/zitadel/releases/tag/v4.23.2) et prenez une sauvegarde restaurable de PostgreSQL avant de mettre à jour le tag dans le `Dockerfile` et de redéployer depuis CapRover. Vérifiez ensuite les journaux de démarrage, l’accès à la console en HTTPS et la connexion à une application existante. Si un retour arrière est nécessaire après une migration, redéployez l’image précédente avec la sauvegarde PostgreSQL qui lui correspond.
+
+### Vérifier les réglages de sécurité de l’instance
+
+Les instances existantes conservent leurs réglages lors d’une mise à jour. Connectez-vous à la console avec un compte administrateur de l’instance pour vérifier les deux réglages suivants.
+
+1. Dans **Default settings → Domain settings**, activez **Validate Organization Domains** (ou **Organization Domain verification required** selon la version). Activez aussi ce réglage dans chaque organisation qui possède sa propre politique de domaines, en conservant ses autres options. Les domaines déjà vérifiés le restent. [Avis sur la validation des domaines](https://github.com/zitadel/zitadel/security/advisories/GHSA-2xh6-jqcg-mh5j)
+2. Dans **Default settings → Login Behavior and Security**, désactivez **Organization Registration allowed** si votre processus d’inscription n’utilise pas le formulaire public de création d’organisations. La création par les administrateurs et l’inscription des utilisateurs dans une organisation existante restent disponibles selon leurs réglages respectifs. [Avis sur l’inscription publique des organisations](https://github.com/zitadel/zitadel/security/advisories/GHSA-mvhg-4765-h2p5)
+
+Après le redéploiement, vérifiez de nouveau ces réglages. Si vous avez désactivé l’inscription publique des organisations, une requête GET sans authentification vers `/ui/login/register/org` sur le domaine de l’instance doit renvoyer `404`.
+
+Si l’un de ces réglages était permissif, suivez les procédures d’investigation en lecture seule des avis pour examiner les [revendications de domaines](https://github.com/zitadel/zitadel/security/advisories/GHSA-2xh6-jqcg-mh5j#investigation) ou les [organisations créées via le formulaire public](https://github.com/zitadel/zitadel/security/advisories/GHSA-mvhg-4765-h2p5#investigation).
